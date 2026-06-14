@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="pt">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Planner com Estatísticas</title>
+    <style>
+      body {
+        font-family: system-ui, Arial, sans-serif;
+        background: linear-gradient(
+          135deg,
+          #f5e6a3 0%,
+          #d4af37 35%,
+          #b8860b 70%,
+          #8b6914 100%
+        );
+        font-size: larger;
+        margin: 0;
+        padding: 40px
+      }
+      .container {
+        max-width: 1000px;
+        margin: auto;
+      }
+      .card {
+        background: linear-gradient(
+          to right,
+          rgba(232, 232, 232, 0.28),
+          rgba(192, 192, 192, 0.24),
+          rgba(143, 143, 143, 0.2),
+          rgba(217, 217, 217, 0.24),
+          rgba(176, 176, 176, 0.28)
+        );
+        border-radius: 26px;
+        border: 3px solid rgba(251, 229, 229, 0.28);
+        padding: 20px;
+        box-shadow: 0 9px 12px rgba(26, 13, 13, 0.08);
+        margin-bottom: 20px;
+      }
+      .row {
+        display: flex;
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+      input,
+      button,
+      select {
+        padding: 10px;
+        border-radius: 10px;
+        border: 1px solid #ccc;
+        background-color: rgba(232, 232, 232, 0.28);
+      }
+      button {
+        cursor: pointer;
+      }
+      .task {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 12px;
+        margin-top: 10px;
+        background: rgba(215, 214, 214, 0.2);
+        border-radius: 10px;
+      }
+      .done {
+        text-decoration: line-through;
+        opacity: 0.6;
+      }
+      .stats {
+        display: flex;
+        gap: 15px;
+        flex-wrap: wrap;
+      }
+      .stat {
+        padding: 15px;
+        background: rgba(215, 214, 214, 0.2);
+        border-radius: 12px;
+        min-width: 180px;
+      }
+      canvas {
+        max-width: 100%;
+      }
+    </style>
+  </head>
+  
+  <body>
+    <div class="container">
+      <div class="card">
+        <h1>📅 A FAZER</h1>
+        <div class="row">
+          <input type="time" id="hora" />
+          <input type="text" id="texto" placeholder="Tarefa" />
+          <select id="prioridade">
+            <option>orgente</option>
+            <option>importante</option>
+            <option>Basico</option>
+          </select>
+          <button onclick="addTask()">Adicionar</button>
+          <button onclick="enableNotifications()">Ativar Notificações</button>
+        </div>
+        <div id="lista"></div>
+      </div>
+
+      <div class="card">
+        <h2>📊 Estatísticas de Produtividade</h2>
+        <div class="stats">
+          <div class="stat">
+            Total de tarefas: <strong id="total">0</strong>
+          </div>
+          <div class="stat">Concluídas: <strong id="done">0</strong></div>
+          <div class="stat">Pendentes: <strong id="pending">0</strong></div>
+          <div class="stat">Produtividade: <strong id="rate">0%</strong></div>
+        </div>
+        <canvas id="grafico" width="500" height="220"></canvas>
+      </div>
+    </div>
+
+    <script>
+      // ao abrir a aplicação e tenta recuperar as tarefas guardadas anteriormente no local storage caso contrario o array apaarece vasio
+      var tarefas = JSON.parse(localStorage.getItem("planner_stats") || "[]");
+      //  responsavel por manter os dados na aplicação sempre que a tarefa e criada, editada, concluida ou removida, mantendo os dados mesmo se a pagina for atualizada ou fechada
+      function save() {
+        localStorage.setItem("planner_stats", JSON.stringify(tarefas));
+      }
+      //  Obtém os valores introduzidos pelo utilizador no formulário e cria uma tarefa.
+      function addTask() {
+        const hora = horaEl.value;
+        const texto = textoEl.value;
+        const prioridade = prioridadeEl.value;
+        // Impede a criação de uma tarefa incompleta
+        if (!hora || !texto) return;
+
+        tarefas.push({
+          hora,
+          texto,
+          prioridade,
+          done: false,
+          notified: false,
+        });
+
+        save();
+        render();
+        textoEl.value = "";
+      }
+      //  altera os estado da tarefa permitindo o utilizador marcar ou desmarcar uma tarefa como concluido
+      function toggleTask(i) {
+        tarefas[i].done = !tarefas[i].done;
+        save();
+        render();
+      }
+      //   remove uma tarefa especifica do array utilizando a posição recebida como parametro apos isso atualiza a pagina
+      function removeTask(i) {
+        tarefas.splice(i, 1);
+        save();
+        render();
+      }
+      /**
+        RENDER
+        Responsável por desenhar toda a lista de tarefas no ecrã.
+        1. Limpa a lista atual.
+        2. Ordena as tarefas por horário.
+        3. Gera o HTML correspondente.
+        4. Atualiza as estatísticas.
+       */
+      function render() {
+        lista.innerHTML = "";
+
+        tarefas.sort((a, b) => a.hora.localeCompare(b.hora));
+
+        tarefas.forEach((t, i) => {
+          lista.innerHTML += `
+  <div class="task">
+    <div class="${t.done ? "done" : ""}">
+      <strong>${t.hora}</strong> - ${t.texto} (${t.prioridade})
+    </div>
+    <div>
+      <button onclick="toggleTask(${i})">✔</button>
+      <button onclick="removeTask(${i})">🗑</button>
+    </div>
+  </div>`;
+        });
+
+        updateStats();
+      }
+
+      /*updateStats()
+      Calcula os indicadores principais de produtividade:
+      - Total de tarefas
+      - Quantidade concluída
+      - Quantidade pendente
+     - Percentagem de conclusão
+     Fórmula:
+    produtividade =
+    (tarefas concluídas / total de tarefas) * 100
+    */
+      function updateStats() {
+        const total = tarefas.length;
+        const done = tarefas.filter((t) => t.done).length;
+        const pending = total - done;
+        const rate = total ? Math.round((done / total) * 100) : 0;
+
+        document.getElementById("total").textContent = total;
+        document.getElementById("done").textContent = done;
+        document.getElementById("pending").textContent = pending;
+        document.getElementById("rate").textContent = rate + "%";
+
+        drawChart(done, pending);
+      }
+
+      function drawChart(done, pending) {
+        const canvas = document.getElementById("grafico");
+        const ctx = canvas.getContext("2d");
+
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        const total = Math.max(done + pending, 1);
+
+        const doneW = (done / total) * 400;
+        const pendingW = (pending / total) * 400;
+
+        ctx.strokeRect(50, 80, 400, 40);
+        ctx.fillRect(50, 80, doneW, 40);
+        ctx.fillRect(50 + doneW, 80, pendingW, 40);
+
+        ctx.fillText("Concluídas: " + done, 50, 60);
+        ctx.fillText("Pendentes: " + pending, 50, 150);
+      }
+
+      async function enableNotifications() {
+        if ("Notification" in window) {
+          await Notification.requestPermission();
+        }
+      }
+
+      /*
+        checkNotifications()
+       
+       Executado periodicamente através de setInterval().
+       
+        Objetivo:
+       Verificar se existe alguma tarefa agendada para o horário atual e quando encontra uma correspondência:
+        Mostra uma notificação do navegador.
+        Marca a tarefa como notificada.
+       
+        Isto evita que a mesma tarefa gere várias notificações.
+       */
+      function checkNotifications() {
+        const now = new Date();
+        const hh = String(now.getHours()).padStart(2, "0");
+        const mm = String(now.getMinutes()).padStart(2, "0");
+        const current = hh + ":" + mm;
+
+        tarefas.forEach((t) => {
+          if (!t.done && !t.notified && t.hora === current) {
+            if (Notification.permission === "granted") {
+              new Notification("⏰ Lembrete", { body: t.texto });
+            }
+            t.notified = true;
+          }
+        });
+
+        save();
+      }
+
+      const horaEl = document.getElementById("hora");
+      const textoEl = document.getElementById("texto");
+      const prioridadeEl = document.getElementById("prioridade");
+      const lista = document.getElementById("lista");
+
+      setInterval(checkNotifications, 30000);
+      render();
+    </script>
+  </body>
+</html>
