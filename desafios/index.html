@@ -53,6 +53,9 @@
       }
       button {
         cursor: pointer;
+        background-color: #8b6914;
+        padding: 10px;
+      
       }
       .task {
         display: flex;
@@ -89,10 +92,12 @@
   
   <body>
     <div class="container">
+      <h1>📅BOM DIA CAMPEÃO, </h1>
+
       <div class="card">
-        <h1>📅 A FAZER</h1>
+        <h1> QUAL É NOVIDADE :</h1>
         <div class="row">
-          <input type="time" id="hora" />
+          <input type="time" id="hora" placeholder="hora" />
           <input type="text" id="texto" placeholder="Tarefa" />
           <select id="prioridade">
             <option>orgente</option>
@@ -102,6 +107,7 @@
           <button onclick="addTask()">Adicionar</button>
           <button onclick="enableNotifications()">Ativar Notificações</button>
         </div>
+          <h1> O NOSSO COMBINADO É...</h1>
         <div id="lista"></div>
       </div>
 
@@ -116,6 +122,7 @@
           <div class="stat">Produtividade: <strong id="rate">0%</strong></div>
         </div>
         <canvas id="grafico" width="500" height="220"></canvas>
+        <BUTTon>ENVIAR</BUTTon>
       </div>
     </div>
 
